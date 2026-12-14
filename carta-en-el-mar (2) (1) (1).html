@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Una botella en el mar</title>
+<meta name="claude:search" content="Un juego romántico de buceo: mueves al personaje para sumergirte, cuidas el oxígeno, encuentras una botella y lees la carta en la superficie. Es una declaración de amor a distancia.">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--papel:#fbf0d6;--tinta:#3b2a2a;--coral:#e5486a;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--papel:#2b2430;--tinta:#f8e9d8;--coral:#ff6f8c}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:#06233f;font-family:Nunito,system-ui,sans-serif;overflow:hidden}
+#juego{position:relative;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{width:100%;height:100%;display:block}
+#hud{position:absolute;top:12px;left:12px;right:12px;color:#fff;font-weight:800;text-shadow:0 1px 4px #000;pointer-events:none}
+#barra{height:12px;background:#0006;border-radius:9px;overflow:hidden;margin:4px 0 8px}
+#o2{height:100%;background:#6ee7d8}
+button{font:800 17px Nunito,system-ui,sans-serif;border:0;border-radius:99px;padding:14px 24px;background:var(--coral);color:#fff;cursor:pointer}
+#accion{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);white-space:nowrap}
+#carta{position:absolute;inset:0;background:#031425cc;overflow:auto;padding:20px 14px;touch-action:pan-y}
+#hoja{max-width:460px;margin:auto;background:var(--papel);color:var(--tinta);padding:28px 24px;border-radius:6px;font:600 23px/1.35 Caveat,cursive;text-align:center}
+#hoja ol{list-style:none;padding:0}#hoja strong{color:var(--coral);font-size:30px}
+[hidden]{display:none!important}
+</style></head><body>
+<div id="juego">
+<canvas id="c" aria-label="Mar para bucear"></canvas>
+<div id="hud">Oxígeno<div id="barra"><div id="o2"></div></div><div id="msg" aria-live="polite"></div></div>
+<button id="accion" hidden></button>
+<div id="carta" hidden><div id="hoja">
+<p>Y yo te amo por estas 4 razones:</p>
+<ol><li>1. Porque eres tú.</li><li>2. Porque también eres tú.</li><li>3. Porque siempre serás tú.</li><li>4. ¿Aún no lo entiendes?<br><strong>¡¡ERES TÚ!!</strong></li></ol>
+<p>Porque ahora, cuando apago la luz, ya no veo monstruos; ahora, por ti, veo luces.</p>
+<p>Ya lo tengo todo, solo falta que me aceptes. Hablé con el camino y volví a pedirle que nos cruce, porque por ti yo viajo donde sea.</p>
+<p>Cruzo la frontera, por ti cojo 100 autobuses, con tal de que por el resto de mi vida seas tú el motor que me conduce.</p>
+<p>Quiero estar contigo pa’ todos lados. Con solo escribirme me tienes erizao’. El corazón lo tenía cerrao’, pero llegaste tú y rompiste el candao’.</p>
+<p>A veces me preguntas, o me pregunto yo, cómo se puede querer tanto a alguien que está lejos. Y la verdad es que no tengo una explicación perfecta. Solo sé que la distancia mide kilómetros, pero no mide las ganas de saber cómo amaneciste, si ya comiste, si tuviste un buen día o si necesitas que alguien te escuche.</p>
+<p>Me gustas en tus días buenos y también quiero estar en los difíciles. Quiero conocer lo que te hace reír, lo que te da miedo y eso que sueñas cuando nadie te está mirando. No prometo ser perfecto ni tener siempre las palabras correctas, pero sí prometo intentarlo, con paciencia y con la verdad.</p>
+<p>Imagino el día en que ya no haya una pantalla en medio. El primer abrazo, ese que seguro va a durar más de lo normal. Caminar a tu lado sin mirar la hora, escuchar tu risa de cerca y darme cuenta de que cada espera valió la pena.</p>
+<p>Mientras ese día llega, quiero ser quien te acompañe desde aquí: en los mensajes de madrugada, en las llamadas que no queremos colgar y en esos silencios que contigo no se sienten vacíos. Porque aunque no pueda tomar tu mano todavía, sí puedo cuidar lo que sientes.</p>
+<p>No te pido que la distancia desaparezca hoy. Te pido que la caminemos juntos, paso a paso, hasta que un día podamos mirar atrás y decir que lo logramos.</p>
+<p>Sé que hay kilómetros entre nosotros y que a veces una pantalla es lo único que nos acerca. Pero si hoy bajaste hasta el fondo del mar para encontrar esta carta, imagina todo lo que yo haría para llegar hasta ti.</p>
+<p>Porque tal vez tú no seas poeta ni yo escritor, pero juntos crearíamos una hermosa historia de amor. 💘💕</p>
+<p><strong>¿Quieres escribir esta historia conmigo?</strong></p>
+<p id="resp"><button id="si">Sí, quiero 💖</button></p>
+</div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d');
+const W=1400,FONDO=4200,AIRE=70,R=Math.random;
+let w,h,t=0,antes=0,o2=AIRE,dedo=null,teclas={},estado='buscando',aviso='',hasta=0,corazones=[];
+const p={x:W/2,y:0,cara:1};
+const b={x:120+R()*(W-240),y:FONDO*(.6+R()*.35)};
+const lista=(n,f)=>Array.from({length:n},f);
+const peces=lista(45,()=>({x:R()*W,y:200+R()*(FONDO-400),v:(R()<.5?-1:1)*(20+R()*50),s:6+R()*10,c:`hsl(${R()*360} 85% 65%)`}));
+const medusas=lista(14,()=>({x:R()*W,y:900+R()*(FONDO-1200),f:R()*9}));
+const burbujas=lista(90,()=>({x:R()*W,y:R()*FONDO,r:1+R()*4}));
+const algas=lista(60,()=>({x:R()*W,l:60+R()*200,c:R()<.3?'#e5486a':'#1f9d78',f:R()*9}));
+function medir(){const d=Math.min(devicePixelRatio,2);w=c.clientWidth;h=c.clientHeight;c.width=w*d;c.height=h*d;x.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',medir);medir();
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);dedo={x:e.clientX,y:e.clientY,dx:0,dy:0}};
+c.onpointermove=e=>{if(dedo){dedo.dx=e.clientX-dedo.x;dedo.dy=e.clientY-dedo.y}};
+c.onpointerup=c.onpointercancel=()=>dedo=null;
+addEventListener('keydown',e=>{teclas[e.key.toLowerCase()]=1;if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>delete teclas[e.key.toLowerCase()]);
+const decir=m=>{aviso=m;hasta=t+4};
+$('accion').onclick=()=>{
+ if(estado==='buscando'){estado='llevando';decir('¡La tienes! Ahora sube a la superficie.')}
+ else{$('carta').hidden=false;dedo=null;teclas={}}
+};
+$('si').onclick=()=>{$('resp').textContent='Entonces nuestra historia empieza hoy. Te amo. 💞';
+ corazones=lista(50,()=>{const s=document.createElement('span');s.textContent='💖';s.style.cssText=`position:fixed;left:${R()*95}%;top:100%;font-size:${16+R()*24}px;pointer-events:none`;document.body.append(s);s.animate([{transform:'none'},{transform:`translateY(-${innerHeight+80}px)`}],{duration:2500+R()*3000,delay:R()*1500}).onfinish=()=>s.remove();return s})};
+function circulo(a,d,r,color){x.fillStyle=color;x.beginPath();x.arc(a,d,r,0,7);x.fill()}
+function botella(a,d){x.save();x.translate(a,d);x.rotate(.5);x.shadowColor='#ffe9a0';x.shadowBlur=25;
+ x.fillStyle='#9ff0c8cc';x.beginPath();x.roundRect(-11,-16,22,38,8);x.fill();x.fillRect(-5,-28,10,14);
+ x.fillStyle='#8a5a33';x.fillRect(-6,-34,12,7);x.fillStyle='#fbf0d6';x.fillRect(-5,-9,10,24);x.fillStyle='#e5486a';x.fillRect(-5,1,10,4);x.restore()}
+function cuadro(ms){
+ const dt=Math.min((ms-antes)/1000,.05);antes=ms;t+=dt;
+ let mx=0,my=0;
+ if($('carta').hidden){
+  if(dedo){mx=dedo.dx/60;my=dedo.dy/60}
+  mx+=!!(teclas.arrowright||teclas.d)-!!(teclas.arrowleft||teclas.a);
+  my+=!!(teclas.arrowdown||teclas.s)-!!(teclas.arrowup||teclas.w);
+ }
+ const m=Math.max(1,Math.hypot(mx,my));mx/=m;my/=m;
+ if(mx)p.cara=Math.sign(mx);
+ p.x=Math.max(30,Math.min(W-30,p.x+mx*230*dt));
+ p.y=Math.max(0,Math.min(FONDO-40,p.y+(my*260-(my?0:25))*dt));
+ const arriba=p.y<30;
+ o2=arriba?Math.min(AIRE,o2+40*dt):o2-dt;
+ if(o2<=0){p.y=0;o2=AIRE;dedo=null;if(estado==='llevando')estado='buscando';decir('Te quedaste sin aire y saliste a flote. Inténtalo otra vez.')}
+ const cx=Math.max(0,Math.min(W-w,p.x-w/2))+Math.min(0,(W-w)/2)*(w>W),cy=p.y-h*.42,hondo=p.y/FONDO;
+ const g=x.createLinearGradient(0,0,0,h),tono=v=>{const k=Math.max(0,Math.min(1,v/FONDO));return `hsl(${195+k*45} 80% ${48-k*42}%)`};
+ g.addColorStop(0,tono(cy));g.addColorStop(1,tono(cy+h));x.fillStyle=g;x.fillRect(0,0,w,h);
+ x.save();x.translate(-cx,-cy);
+ if(cy<0){const s=x.createLinearGradient(0,cy,0,0);s.addColorStop(0,'#2b2a6b');s.addColorStop(1,'#ffb59e');x.fillStyle=s;x.fillRect(cx,cy,w,-cy);circulo(cx+w*.8,-h*.22,34,'#ffe3a3')}
+ x.fillStyle='#ffffff12';for(let i=0;i<8;i++){const a=i*200+Math.sin(t*.5+i)*50;x.beginPath();x.moveTo(a,0);x.lineTo(a+50,0);x.lineTo(a+260,900);x.lineTo(a+100,900);x.fill()}
+ x.strokeStyle='#d9fbff';x.lineWidth=4;x.beginPath();for(let a=cx;a<cx+w+20;a+=12)x.lineTo(a,Math.sin(a/45+t*2)*6);x.stroke();
+ burbujas.forEach(u=>{u.y-=30*dt;if(u.y<10)u.y=FONDO;circulo(u.x+Math.sin(t+u.r*9)*5,u.y,u.r,'#ffffff55')});
+ peces.forEach(f=>{f.x=(f.x+f.v*dt+W)%W;const d=Math.sign(f.v);x.fillStyle=f.c;x.beginPath();x.ellipse(f.x,f.y,f.s*1.6,f.s*.8,0,0,7);x.moveTo(f.x-d*f.s,f.y);x.lineTo(f.x-d*f.s*2.6,f.y-f.s);x.lineTo(f.x-d*f.s*2.6,f.y+f.s);x.fill();circulo(f.x+d*f.s*.8,f.y-2,2,'#06233f')});
+ x.lineCap='round';
+ algas.forEach(a=>{x.strokeStyle=a.c;x.lineWidth=9;x.beginPath();x.moveTo(a.x,FONDO);x.quadraticCurveTo(a.x+Math.sin(t+a.f)*35,FONDO-a.l/2,a.x+Math.sin(t+a.f+1)*25,FONDO-a.l);x.stroke()});
+ x.fillStyle='#c9a66b';x.fillRect(0,FONDO-25,W,h);
+ // oscuridad de las profundidades
+ const lx=p.x,ly=p.y,o=x.createRadialGradient(lx,ly,70,lx,ly,330);o.addColorStop(0,'#0000');o.addColorStop(1,`rgba(1,6,20,${Math.min(.8,hondo)})`);x.fillStyle=o;x.fillRect(cx,Math.max(0,cy),w,h);
+ medusas.forEach(j=>{const y=j.y+Math.sin(t+j.f)*30;x.shadowColor='#d59cff';x.shadowBlur=22;x.fillStyle='#c98bffaa';x.beginPath();x.arc(j.x,y,18,Math.PI,0);x.fill();x.strokeStyle='#e3c2ff99';x.lineWidth=2;for(let i=-12;i<=12;i+=8){x.beginPath();x.moveTo(j.x+i,y);x.quadraticCurveTo(j.x+i+Math.sin(t*3+i)*8,y+20,j.x+i,y+38);x.stroke()}x.shadowBlur=0});
+ if(estado==='buscando')botella(b.x,b.y+Math.sin(t*2)*5);
+ // buzo
+ x.save();x.translate(p.x,p.y+(arriba?Math.sin(t*2)*4:0));x.scale(p.cara,1);
+ const mueve=mx||my,antesAng=p.ang??-.9;p.ang=antesAng+((mueve?Math.atan2(my,Math.abs(mx)):-.9)-antesAng)*Math.min(1,dt*5);x.rotate(p.ang);
+ p.f=(p.f||0)+dt*(mueve?9:3);const aleta=Math.sin(p.f)*9,ola=Math.sin(p.f*.7)*5,brazo=Math.sin(p.f*.6);
+ const trazo=(color,ancho,a,b,c,d,e,f)=>{x.strokeStyle=color;x.lineWidth=ancho;x.beginPath();x.moveTo(a,b);x.quadraticCurveTo(c,d,e,f);x.stroke()};
+ x.lineCap='round';
+ for(const s of[-1,1]){const fy=12+s*aleta;trazo('#1b7f8c',9,-10,6,-24,9-s*aleta*.7,-33,fy);x.fillStyle='#ff7a8a';x.beginPath();x.moveTo(-31,fy-3);x.lineTo(-52,fy-11);x.quadraticCurveTo(-46,fy,-52,fy+11);x.lineTo(-31,fy+3);x.fill()}
+ x.fillStyle='#c9ced9';x.beginPath();x.roundRect(-15,-17,22,11,5);x.fill();
+ trazo('#147078',6,3,2,4,15,10-brazo*13,14+brazo*5);trazo('#1fa3a8',19,-10,5,0,3,8,-1);trazo('#ffd1dc',2,-10,9,0,8,8,4);
+ for(const i of[0,5,10])trazo('#6b2f1f',7,10,-20+i/2,-4,-24+i+ola,-20,-14+i-ola);
+ circulo(14,-13,13,'#6b2f1f');circulo(17,-10,10.5,'#e9ad83');
+ trazo('#6b2f1f',7,8,-19,17,-27,27,-16);
+ x.fillStyle='#bff3ff';x.strokeStyle='#7b4bd1';x.lineWidth=3;x.beginPath();x.roundRect(16,-16,13,10,4);x.fill();x.stroke();
+ circulo(23,-11,2,'#24324f');circulo(25,-3,3,'#44506b');
+ trazo('#1fa3a8',7,3,1,6,16,13+brazo*14,13-brazo*6);circulo(15+brazo*14,13-brazo*6,4,'#e9ad83');
+ x.restore();
+ if(!arriba){const bx=p.x+p.cara*25*Math.cos(p.ang),by=p.y+25*Math.sin(p.ang)-3;for(let i=0;i<4;i++){const k=(t*.8+i/4)%1;circulo(bx+Math.sin(k*9+i)*5,by-k*70,2+k*3,'#ffffff88')}}
+ if(estado==='llevando')botella(p.x+p.cara*28,p.y+8);
+ x.restore();
+ const cerca=estado==='buscando'&&Math.hypot(p.x-b.x,p.y-b.y)<70,boton=$('accion');
+ boton.hidden=!(cerca||(estado==='llevando'&&arriba))||!$('carta').hidden;
+ boton.textContent=cerca?'Agarrar la botella':'Leer la carta 💌';
+ $('o2').style.width=o2/AIRE*100+'%';$('o2').style.background=o2<15?'#ff6f61':'#6ee7d8';
+ const dir=(b.y-p.y>150?'más abajo':p.y-b.y>150?'más arriba':'a esta altura')+(b.x-p.x>100?' y a la derecha':p.x-b.x>100?' y a la izquierda':'');
+ $('msg').textContent=t<hasta?aviso:estado==='llevando'?'Sube a la superficie para leer la carta.':arriba&&t<12?'Arrastra el dedo hacia abajo (o usa las flechas) para sumergirte.':`Profundidad: ${Math.round(p.y/20)} m. La botella está ${dir}.`;
+ requestAnimationFrame(cuadro);
+}
+requestAnimationFrame(cuadro);
+</script></body></html>
